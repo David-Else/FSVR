@@ -344,6 +344,7 @@ public:
     std::string learnParam;       // skin.json "learn": the internal param that arms MIDI learn
     uint32_t learnOutline = 0xff000099;
     std::vector<std::pair<int, std::string>> learnDefaults;   // CC and param id of a fresh instance
+    uint32_t focusOutline = 0xc03c78d8;            // skin.json "focus": the ring on the control that has the keyboard
     std::map<std::string, Json> tables;            // data/<name>.json
     std::map<std::string, std::string> colours;    // skin.json "colours": the palette a view's "@name" colours name
     uint32_t modalVeil = 0x80000000;               // skin.json "modal": the veil over the window behind a modal
@@ -519,14 +520,15 @@ public:
     void rightUp(int x, int y, bool shift);
     void mouseLeave();
     void wheel(int x, int y, double notches, bool shift);
-    // True when the editor used the key: text entry, a menu, a focused list or a modal has them, or the
-    // key matched one of the skin's "keys" bindings. False means the key is the host's, and the platform
+    // True when the editor used the key: text entry, a menu or a modal has them, the focused control has a use
+    // for it, or the key matched one of the skin's "keys" bindings. False means the key is the host's, and the platform
     // hands it on. `ch` is the physical key as an uppercase ASCII letter or digit, 0 for anything else.
     // fromHost marks a key the host delivered through its plug-in API rather than to the window, which is
     // what tells a chord that arrived by both routes from two real presses.
     bool keyDown(Key k, bool shift = false, bool ctrl = false, bool alt = false, unsigned ch = 0, bool fromHost = false);
     void keyChar(unsigned codepoint);
     bool wantsKeys() const;
+    bool typing() const { return editing_on_; }   // text entry is on: every key is its own, and characters go to keyChar
     // After keyDown, whether the character that key types is still to come, so the platform has to let it
     // through rather than take it along with the key. True for a printable key while text entry has the
     // keyboard: the character is the whole of such a key, keyDown does nothing with it on its own, and it
@@ -534,7 +536,7 @@ public:
     // used by the entry itself and spends the character its key would have typed.
     bool charPending() const;
     void releaseKeys();                          // hands the keyboard back, unless the skin has shortcuts
-    void focusLost();                            // commits text entry, closes menus, drops list focus
+    void focusLost();                            // commits text entry, closes menus, drops the focus
     void tick();                                 // about 30 Hz: automation, repeats, tooltips, caret, animation
 
     void watch(std::shared_ptr<Skin> skin);     // Editor: keep this skin, reload it when Skin::dir changes
@@ -563,6 +565,7 @@ public:
     std::vector<std::string> menuLabels() const;          // the open (deepest) menu's items, "-" a separator
     bool chooseMenu(const std::string& label);           // picks an item of the open menu, as a click would
     const std::string& modal() const { return modalShown_; }
+    std::string focusPath() const;                        // the focused control, by embed path and name; "" when none
     struct Probe { std::string path; const Widget* w; Rect r; int param; };
     std::vector<Probe> probes();                          // every visible, enabled widget, embeds' contents too
     std::string subst(const Node& n, const std::string& s) const;   // {var} and {var:upper}
@@ -636,8 +639,8 @@ private:
     double anchorNorm_ = 0, wheelAcc_ = 0, zone_ = 0;   // zone_: a number drag's units per pixel from its zone, 0 = none
     using Time = std::chrono::steady_clock::time_point;
     Time nextRepeat_, tipStill_, statusUntil_, menuOpened_, blinkStart_, midiUntil_;
-    // A chord a host sends through its API and also lets reach the window arrives twice (seen with
-    // Shift+digit). The last one acted on, so the second copy can be dropped: same chord, other route,
+    // A key a host sends through its API and also lets reach the window arrives twice (seen with
+    // Shift+digit). The last one acted on, so the second copy can be dropped: same key, other route,
     // close enough in time. Two presses by the same route are two presses and always act.
     Time lastChordAt_;
     unsigned lastChordCh_ = 0;
@@ -654,7 +657,24 @@ private:
     Edit edit_;
     bool editing_on_ = false, caretOn_ = true, editDrag_ = false;
     bool charPending_ = false;                   // the last key's character is still to come (charPending)
-    Hit listFocus_;                              // a list with a selected row takes Delete
+    // The control that has the keyboard: a list, a number, a dial, a dropdown or a text box, by a press on it
+    // or by Tab from the one before. It takes the keys it has a use for and no others.
+    Hit focus_;
+    struct Spot { std::string path, view; int i = -1; };   // a widget by where it stands, to find after the tree changed
+    Spot behind_;                                // the focus a modal opened over, back when it closes
+    Spot spotOf(const Hit& h) const;
+    Hit hitAt(const Spot& s);
+    bool reachable(const Hit& h) const;          // shown and enabled, like every embed around it
+    bool focusable(const Hit& h) const;
+    Hit focusFor(const Hit& h) const;            // what a press on the widget focuses: a dial's value field, else itself
+    void setFocus(const Hit& h);
+    std::vector<Hit> focusOrder();               // what Tab visits: the skin's order, a modal's own controls while it is up
+    void tabFocus(int dir, const Hit& from);
+    bool focusKey(Key k, bool shift, bool fromHost);
+    bool secondCopy(Key k, unsigned ch, int mods, bool fromHost);
+    void stepDropdown(const Hit& h, int dir);
+    void listKey(const Hit& h, Key k);
+    int listSelected(const Node& n, int i, int total) const;   // the row a list shows lit, by its number before any filter
     unsigned clickCount_ = 0;                    // a "click" column's presses, counted into what each writes
     Hit learnTarget_;                            // MIDI learn: the widget whose param learns
     bool learnOn_ = false;

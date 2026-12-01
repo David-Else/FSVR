@@ -49,7 +49,6 @@
   "arrow": "icons/menu_arrow",
   "place": "over",
   "releaseGuard": 680,
-  "keys": "escape",
   "styles": {
    "plain": {
     "fill": "#fff0ffff",
@@ -70,6 +69,9 @@
    "7": "master.volume",
    "10": "quick.stereo_width"
   }
+ },
+ "focus": {
+  "outline": "#82ca9cff"
  },
  "fonts": {
   "caption_grey_12": {

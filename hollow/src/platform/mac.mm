@@ -108,6 +108,8 @@ static Key keyOfCode(NSInteger code) {
     case 125: return KeyDown;
     case 115: return KeyHome;
     case 119: return KeyEnd;
+    case 116: return KeyPageUp;
+    case 121: return KeyPageDown;
     case 51: return KeyBackspace;
     case 117: return KeyDelete;
     case 36: case 76: return KeyEnter;
@@ -130,7 +132,7 @@ static void keyDown(id self, SEL, NSEvent* e) {
     bool cmd = (m & (NSEventModifierFlagCommand | NSEventModifierFlagControl)) != 0;
     bool alt = (m & NSEventModifierFlagOption) != 0;
     Key k = keyOfCode([e keyCode]);
-    if (!w->gui->wantsKeys()) {   // only a chord in the skin's bindings is ours; the host gets everything else
+    if (!w->gui->typing()) {   // ours is what a menu, a modal, the focused control or a chord uses; the host gets everything else
         // The physical key, so Alt+F is 'F' and not the ƒ that Option+F would type.
         unsigned ch = 0;
         NSString* bare = [e charactersIgnoringModifiers];

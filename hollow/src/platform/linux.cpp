@@ -100,6 +100,8 @@ static Key keyOf(KeySym k, bool ctrl) {
     case XK_Down: case XK_KP_Down: return KeyDown;
     case XK_Home: case XK_KP_Home: return KeyHome;
     case XK_End: case XK_KP_End: return KeyEnd;
+    case XK_Page_Up: case XK_KP_Page_Up: return KeyPageUp;
+    case XK_Page_Down: case XK_KP_Page_Down: return KeyPageDown;
     case XK_BackSpace: return KeyBackspace;
     case XK_Delete: case XK_KP_Delete: return KeyDelete;
     case XK_Return: case XK_KP_Enter: return KeyEnter;
@@ -278,8 +280,8 @@ static void event(PlatformWindow* w, XEvent& e) {
         if (!(e.xcrossing.state & Button1Mask)) g.mouseLeave();   // a drag keeps its implicit grab
         break;
     // The editor holds the keyboard while its window is up, so a skin's "keys" shortcuts work without a click
-    // first. While text entry, a menu or a list has the keyboard it keeps every key, as it always did;
-    // otherwise only a chord in the skin's bindings is ours and the rest goes on to the host's window.
+    // first. Text entry keeps every key. Otherwise ours is what a menu, a modal, the focused control or a chord
+    // in the skin's bindings uses, and the rest goes on to the host's window.
     case KeyPress: {
         char buf[16] = {};
         KeySym sym = 0;
@@ -287,7 +289,7 @@ static void event(PlatformWindow* w, XEvent& e) {
         const bool shift = (e.xkey.state & ShiftMask) != 0, ctrl = (e.xkey.state & ControlMask) != 0;
         const bool alt = (e.xkey.state & Mod1Mask) != 0;
         const Key k = keyOf(sym, ctrl);
-        if (g.wantsKeys()) {
+        if (g.typing()) {
             if (k != KeyNone) g.keyDown(k, shift, ctrl, alt);
             else if (!ctrl && n == 1 && (unsigned char)buf[0] >= 32 && buf[0] != 127) g.keyChar((unsigned char)buf[0]);   // Latin-1, as the fonts are
             break;

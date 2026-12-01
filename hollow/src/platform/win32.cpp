@@ -109,6 +109,8 @@ static bool offerKey(Gui& g, WPARAM wp) {
     case VK_DOWN: k = KeyDown; break;
     case VK_HOME: k = KeyHome; break;
     case VK_END: k = KeyEnd; break;
+    case VK_PRIOR: k = KeyPageUp; break;
+    case VK_NEXT: k = KeyPageDown; break;
     case VK_BACK: k = KeyBackspace; break;
     case VK_DELETE: k = KeyDelete; break;
     case VK_RETURN: k = KeyEnter; break;
@@ -290,7 +292,7 @@ static LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g.tick();
         return 0;
     // The editor holds the keyboard while its window is up, so a skin's "keys" shortcuts work without a
-    // click first. It consumes only what it has a use for: text entry, a menu, a focused list, a modal, or
+    // click first. It consumes only what it has a use for: text entry, a menu, the focused control, a modal, or
     // a chord in the skin's bindings. Anything else goes on to the window focus came from, so the host
     // keeps its own keys, the transport bar included.
     case WM_GETDLGCODE:

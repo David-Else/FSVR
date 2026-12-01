@@ -708,6 +708,8 @@ struct Loader {
             else if (tok == "down") b.key = KeyDown;
             else if (tok == "home") b.key = KeyHome;
             else if (tok == "end") b.key = KeyEnd;
+            else if (tok == "pageup") b.key = KeyPageUp;
+            else if (tok == "pagedown") b.key = KeyPageDown;
             else if (tok == "backspace") b.key = KeyBackspace;
             else if (tok == "delete") b.key = KeyDelete;
             else if (tok == "enter") b.key = KeyEnter;
@@ -1081,6 +1083,7 @@ std::shared_ptr<Skin> loadFiles(std::shared_ptr<const Files> all, std::string* e
     }
     // A modal: the root view ends with a veil over the whole window and an embed that shows the modal's
     // view, both hidden until the text data under kModalKey names one (editor.cpp, syncModal).
+    skin->focusOutline = Loader::colour(sj["focus"]["outline"].str(), skin->focusOutline);
     skin->modalVeil = Loader::colour(sj["modal"]["veil"].str(), skin->modalVeil);
     skin->closeModal = sj["close"]["modal"].str();
     skin->closeIf = Loader::cond(sj["close"]["if"]);
