@@ -276,7 +276,7 @@ Further `menu` fields:
 
 ### The focus
 
-One control at a time has the keyboard and shows it with a ring, one line wide, inside its rect: `skin.json` `"focus": { "outline": "#rrggbbaa" }` is its colour (default a blue, `#3c78d8c0`).
+One control at a time has the keyboard and shows it with a ring, one line wide, inside its rect: `skin.json` `"focus": { "outline": "#rrggbbaa" }` is its colour (default a blue, `#3c78d8c0`). Its `"groups"` lists the images that draw a group box, for the focus action below.
 
 - **What takes it.** A `list`, a `number` that takes input, a `dial` (not one with a `spring`), a `dropdown` with a `param` (one without is a menu button) and an editable `textbox`. A press on one focuses it, a press on empty space or Escape lets go, and a press on anything else, a button or a custom kind such as the piano, leaves the focus where it is. A `dial` hands the focus to the `number` of its view bound to the same param, so a knob and its value field are one stop and the ring is on the field, where a value is typed.
 - **Tab and Shift+Tab** move to the next control and the one before, round the ends, in the order the view lists its widgets, an embed's where the embed stands. Tab moves on from a focused control, or from a field being typed into, which it commits; with nothing focused it stays the host's key. A modal's Tab starts at its first control with nothing focused and never leaves the modal.
@@ -284,6 +284,7 @@ One control at a time has the keyboard and shows it with a ring, one line wide, 
 - **A number or a dial.** Up and Right step it up by one of its param's steps (a hundredth of a continuous one), Down and Left down; ten steps with Shift, or by Page Up and Page Down. Home and End set the least and the greatest value (within a number's `range`), Delete and Backspace the default. Enter opens an editable number for typing.
 - **A dropdown.** Up and Down set the choice above or below in its menu without opening it, Home and End the first and the last, Delete and Backspace the default, and Enter opens the menu, where the arrows and Enter choose unless the menu style's `keys` is `"escape"`.
 - **A list.** Up, Down, Home, End, Page Up and Page Down move the selection among the rows shown, as a click on the row does (a chooser's row sets its params), and keep it in sight.
+- **The `focus` action** moves the focus a group or a pane at a time, for a binding: `{ "chord": "alt+period", "focus": "nextGroup" }`, with `"prevGroup"`, `"nextPane"` and `"prevPane"`. It lands on the first control of the group or pane after the focused control's, or before it, round the ends, and with nothing focused on the first or the last. A control's group is the plate around its centre drawn with one of `focus.groups`' images, the smallest when boxes nest, or its view when no such box holds it. Its pane is the embed of the root view it is in. Both follow Tab's order, and inside a modal they stay in it.
 - A chord with Ctrl or Alt is never the control's, so the skin's bindings and the host's keep working while a control has the focus.
 - **How long it lasts.** The focus drops when its control is hidden or disabled, when its page goes and when the window loses the keyboard. It stays when an embed shows the same view again (the same control of another operator), and returns to its control when a modal over it closes.
 

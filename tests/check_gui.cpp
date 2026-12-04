@@ -853,6 +853,42 @@ int main() {
             key(KeyEscape);
         }
 
+        // ---- Alt+period and Alt+comma jump to the first control of the next or previous group, the box a page
+        // draws around its controls; F6 and Shift+F6 to the next or previous pane: top bar, page, operator
+        // column, keyboard. Both go round the ends, and with nothing focused start from the first or the last.
+        {
+            auto focus = [&] { return u.gui.focusPath(); };
+            auto in = [&](const char* pane) { return focus().rfind(pane, 0) == 0; };
+            auto key = [&](Key k, bool shift = false) {
+                const bool used = u.gui.keyDown(k, shift, false);
+                u.run(2);
+                return used;
+            };
+            auto coarse = [&] { return focus() == "pages/coarse_ratio" || focus() == "pages/coarse_fixed"; };
+            u.altKey('1');
+            u.click("pages/fine");
+            CHECK(u.altKey('.') && focus() == "pages/form", "Alt+period from Fine went to \"%s\", not the Oscillator box's Form", focus().c_str());
+            CHECK(u.altKey(',') && coarse(), "Alt+comma from Form went to \"%s\", not Coarse, the Frequency box's first", focus().c_str());
+            // the algorithm matrix, an embed of its own, comes before the boxes in the page's order
+            CHECK(u.altKey(',') && in("pages/fm_matrix/"), "Alt+comma from the Frequency box went to \"%s\", not the matrix", focus().c_str());
+            CHECK(u.altKey(',') && in("topbar/"), "Alt+comma from the page's first group went to \"%s\", not the top bar", focus().c_str());
+            CHECK(u.altKey(',') && in("keys/"), "Alt+comma from the top bar went to \"%s\", not round to the keyboard", focus().c_str());
+            CHECK(u.altKey('.') && in("topbar/") && u.altKey('.') && in("pages/fm_matrix/") && u.altKey('.') && coarse(),
+                  "Alt+period from the keyboard on went to \"%s\"", focus().c_str());
+            CHECK(key(KeyF6) && in("opcol/"), "F6 from the page went to \"%s\", not the operator column", focus().c_str());
+            CHECK(key(KeyF6) && in("keys/"), "F6 from the operator column went to \"%s\", not the keyboard", focus().c_str());
+            CHECK(key(KeyF6) && in("topbar/"), "F6 from the keyboard went to \"%s\", not round to the top bar", focus().c_str());
+            CHECK(key(KeyF6) && in("pages/fm_matrix/"), "F6 from the top bar went to \"%s\", not the page's first control", focus().c_str());
+            CHECK(key(KeyF6, true) && in("topbar/"), "Shift+F6 from the page went to \"%s\", not the top bar", focus().c_str());
+            key(KeyEscape);
+            CHECK(u.altKey('.') && in("topbar/"), "Alt+period with nothing focused went to \"%s\", not the first group", focus().c_str());
+            key(KeyEscape);
+            CHECK(key(KeyF6, true) && in("keys/"), "Shift+F6 with nothing focused went to \"%s\", not the last pane", focus().c_str());
+            key(KeyEscape);
+            CHECK(focus().empty(), "Escape left the focus on \"%s\"", focus().c_str());
+            CHECK(u.gui.tipOf("pages/fine").empty(), "a focus chord named itself in a tooltip it does not belong to");
+        }
+
         // ---- the operator page's EG plot -------------------------------------
         {
             u.click("opcol/op_1");

@@ -1490,6 +1490,9 @@ void Gui::runAction(Node& n, int i, const Action& action) {
         for (auto& kv : a.vars) state_.setData(subst(n, kv.first), subst(n, kv.second));
         setModal(a.target);
         return;
+    case Action::Focus:
+        focusStep(a.target);
+        return;
     case Action::Scale:   // a window scale, the next or previous one, or the scale menu under the widget
         if (a.target == "next" || a.target == "prev") stepScale(a.target == "next" ? 1 : -1);
         else if (a.amount > 0) setScale(a.amount);
@@ -2124,6 +2127,58 @@ void Gui::tabFocus(int dir, const Hit& from) {
     const Hit h = order[at == order.end() ? (dir > 0 ? 0 : n - 1) : ((size_t)(at - order.begin()) + n + dir) % n];
     setFocus(h);
     if (wid(h).kind == Kind::Textbox) startEdit(h, false, 0, 0);
+}
+
+// The plate the control's centre is in, drawn with one of the skin's "focus" "groups" images, the smallest when
+// boxes nest. Boxes and their controls share a view.
+int Gui::groupBox(const Hit& h) const {
+    const Node& n = *h.node;
+    const Rect r = rectOf(n, h.i);
+    const int cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    int best = -1;
+    long long area = 0;
+    for (size_t i = 0; i < n.w.size() && !skin_->focusGroups.empty(); ++i) {
+        const Widget& w = n.view->widgets[i];
+        if (w.kind != Kind::Plate || !visible(n.w[i]) || std::find(skin_->focusGroups.begin(), skin_->focusGroups.end(), w.fill.image) == skin_->focusGroups.end())
+            continue;
+        const Rect b = rectOf(n, (int)i);
+        const long long a = (long long)b.w * b.h;
+        if (b.contains(cx, cy) && (best < 0 || a < area)) best = (int)i, area = a;
+    }
+    return best;
+}
+
+// The Focus action: "nextGroup" and "prevGroup" move to the first control of the group after the focused
+// control's or before it, "nextPane" and "prevPane" to the first control of the pane, round the ends; with
+// nothing focused, to the first or the last. A group is the box a control sits in (groupBox), or its view
+// when it is in none; a pane is the embed of the root view it is in. Both follow the order Tab does.
+void Gui::focusStep(const std::string& where) {
+    const bool pane = where == "nextPane" || where == "prevPane";
+    const int dir = where == "nextGroup" || where == "nextPane" ? 1 : where == "prevGroup" || where == "prevPane" ? -1 : 0;
+    const std::vector<Hit> order = focusOrder();
+    if (!dir || order.empty()) return;
+    auto ownerOf = [&](const Hit& h) {   // the group or pane, as the node that holds it and a box in that node
+        if (!pane) return std::make_pair((const Node*)h.node, groupBox(h));
+        const Node* n = h.node;
+        while (n->parent && n->parent != &root_) n = n->parent;
+        return std::make_pair(n, -1);
+    };
+    std::vector<std::pair<const Node*, int>> owners;   // in the order their first controls stand
+    std::vector<size_t> firsts;
+    int at = -1;
+    for (size_t k = 0; k < order.size(); ++k) {
+        const auto o = ownerOf(order[k]);
+        auto it = std::find(owners.begin(), owners.end(), o);
+        if (it == owners.end()) {
+            owners.push_back(o);
+            firsts.push_back(k);
+            it = owners.end() - 1;
+        }
+        if (live(focus_) && order[k] == focus_) at = (int)(it - owners.begin());
+    }
+    const int n = (int)owners.size();
+    const int to = at < 0 ? (dir > 0 ? 0 : n - 1) : ((at + dir) % n + n) % n;
+    setFocus(order[firsts[(size_t)to]]);
 }
 
 // A named key for the focused control, true when the control has a use for it. Tab moves on and Escape lets go.

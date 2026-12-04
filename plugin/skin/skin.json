@@ -71,7 +71,14 @@
   }
  },
  "focus": {
-  "outline": "#82ca9cff"
+  "outline": "#82ca9cff",
+  "groups": [
+   "panels/group_box",
+   "panels/group_box_tab",
+   "panels/group_box_light",
+   "panels/group_box_light_tab",
+   "library/group_box"
+  ]
  },
  "fonts": {
   "caption_grey_12": {
@@ -1087,7 +1094,11 @@
   {"chord": "ctrl+minus", "scale": "prev"},
   {"chord": "ctrl+equals", "scale": "next"},
   {"chord": "ctrl+shift+equals", "scale": "next"},
-  {"chord": "ctrl+period", "scale": "next"}
+  {"chord": "ctrl+period", "scale": "next"},
+  {"chord": "alt+period", "focus": "nextGroup"},
+  {"chord": "alt+comma", "focus": "prevGroup"},
+  {"chord": "f6", "focus": "nextPane"},
+  {"chord": "shift+f6", "focus": "prevPane"}
  ],
  "steppers": {
   "width": 9,

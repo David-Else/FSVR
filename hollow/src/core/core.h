@@ -115,9 +115,9 @@ struct Text {
     int align = 0, valign = 0;   // 0 left/top, 1 center/middle, 2 right/bottom
 };
 struct Action {
-    enum Type { None, Goto, Set, Cycle, Toggle, Url, Step, MidiMap, Presets, Sequence, Data, File, Value, Standalone, Scale, Modal } type = None;
+    enum Type { None, Goto, Set, Cycle, Toggle, Url, Step, MidiMap, Presets, Sequence, Data, File, Value, Standalone, Scale, Modal, Focus } type = None;
     std::string target, stack;   // Goto: view and stack; Toggle: widget name; Url: the URL; MidiMap: remove / reset;
-                                 // Presets: the data table; Cycle: the var it steps
+                                 // Presets: the data table; Cycle: the var it steps; Focus: where it moves the focus to
     std::vector<std::string> values;   // Cycle: the var's values in order, wrapping past the last
     Vars vars;                   // Goto and Set; Data and Modal: text key (may hold {vars}) to text
     Vars set;                    // Goto and Value: skin-wide vars it sets before it shows the view
@@ -344,7 +344,8 @@ public:
     std::string learnParam;       // skin.json "learn": the internal param that arms MIDI learn
     uint32_t learnOutline = 0xff000099;
     std::vector<std::pair<int, std::string>> learnDefaults;   // CC and param id of a fresh instance
-    uint32_t focusOutline = 0xc03c78d8;            // skin.json "focus": the ring on the control that has the keyboard
+    uint32_t focusOutline = 0xc03c78d8;            // skin.json "focus": the ring on the control that has the keyboard,
+    std::vector<int> focusGroups;                  // and the images of the plates that box a group of controls
     std::map<std::string, Json> tables;            // data/<name>.json
     std::map<std::string, std::string> colours;    // skin.json "colours": the palette a view's "@name" colours name
     uint32_t modalVeil = 0x80000000;               // skin.json "modal": the veil over the window behind a modal
@@ -670,6 +671,8 @@ private:
     void setFocus(const Hit& h);
     std::vector<Hit> focusOrder();               // what Tab visits: the skin's order, a modal's own controls while it is up
     void tabFocus(int dir, const Hit& from);
+    int groupBox(const Hit& h) const;            // the innermost group box around the control, -1 for none
+    void focusStep(const std::string& where);    // the Focus action: to the next or previous group or pane
     bool focusKey(Key k, bool shift, bool fromHost);
     bool secondCopy(Key k, unsigned ch, int mods, bool fromHost);
     void stepDropdown(const Hit& h, int dir);

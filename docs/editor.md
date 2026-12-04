@@ -197,6 +197,8 @@ The unit has no keyboard for this either, so it is ours too (issue #32): a contr
 | Delete, Backspace | Its default | Its default | |
 | Enter | Opens it for typing a value | Opens its menu | |
 | Tab, Shift+Tab | The next control, the one before | the same | the same |
+| Alt+Period, Alt+Comma | The first control of the next group, of the one before | the same | the same |
+| F6, Shift+F6 | The first control of the next pane, of the one before | the same | the same |
 | Escape | Lets go of the keyboard | the same | the same |
 
 - **A knob or a fader and the number under it are one control.** A press on either puts the ring on the number, where the value reads and where Enter types one, so Tab stops once for each parameter.
@@ -204,6 +206,8 @@ The unit has no keyboard for this either, so it is ours too (issue #32): a contr
 - **A button, the piano and the plots leave the focus where it is.** So a value can be nudged while notes are played on the on-screen keyboard, and Alt+1 to Alt+8 keep the ring on the same control of the next operator: Fine on operator 1, Up, Alt+2, Up. Another page drops it, as a control does that goes out of sight (Form, when Alt+N shows the unvoiced operators), and a press on empty space lets go as Escape does.
 - **The focused control takes those keys and no others.** Space, the letters and any chord with Ctrl or Alt still reach the shortcuts and the host. With nothing focused the arrows, Tab and the rest are the host's as before.
 - **Tab follows each view's own order**, the order its widgets stand in the skin, panel by panel: the top bar, the page, the operator column. A text field has the focus while it is typed into, so Tab into one opens it with its text selected, Tab out of it stores what was typed, and Enter or Escape end both.
+- **Alt+Period and Alt+Comma jump a group at a time**, as in Surge XT: a group is a box the page draws (Frequency, Oscillator, Amplitude on the Operator page), or a panel with no boxes in it (the top bar, the algorithm matrix, the operator column, the keyboard). The jump lands on the group's first control, and goes round the ends. Alt, not Ctrl, since Cmd+Comma is Settings on the Mac.
+- **F6 and Shift+F6 jump a pane at a time**, as they move between panes in Windows apps and browsers: the top bar, the page, the operator column and the keyboard.
 - **In a dialog Tab starts at its first control and stays inside**, so Save is the bank list, the name, the new bank's name and round again. When the dialog closes, the control that had the keyboard before it has it again: the browser's list after a Rename or a Delete.
 - **The menus take the arrows and Enter** (`menu.keys` was `"escape"`), so a dropdown opened with Enter is chosen from without the mouse.
 

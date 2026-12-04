@@ -747,6 +747,7 @@ struct Loader {
         else if (a.has("url")) { r.type = Action::Url; r.target = a["url"].str(); }
         else if (a.has("standalone")) { r.type = Action::Standalone; r.target = a["standalone"].str(); }
         else if (a.has("scale")) { r.type = Action::Scale; r.amount = a["scale"].num(0); r.target = a["scale"].str(); }   // a scale to set, "next", "prev" or "menu"
+        else if (a.has("focus")) { r.type = Action::Focus; r.target = a["focus"].str(); }   // "nextGroup", "prevGroup", "nextPane", "prevPane"
         else if (a.has("file")) {
             r.type = Action::File;
             r.target = a["file"].str();
@@ -1086,9 +1087,12 @@ std::shared_ptr<Skin> loadFiles(std::shared_ptr<const Files> all, std::string* e
         std::stable_sort(v.order.begin(), v.order.end(), [&](int a, int b) { return v.widgets[a].layer < v.widgets[b].layer; });
         skin->views[v.name] = std::move(v);
     }
+    // "focus": the ring's colour, and the images that draw a group box (a control's group for the focus actions)
+    skin->focusOutline = Loader::colour(sj["focus"]["outline"].str(), skin->focusOutline);
+    for (auto& g : sj["focus"]["groups"].items)
+        if (int img = ld.image(g.str()); img >= 0) skin->focusGroups.push_back(img);
     // A modal: the root view ends with a veil over the whole window and an embed that shows the modal's
     // view, both hidden until the text data under kModalKey names one (editor.cpp, syncModal).
-    skin->focusOutline = Loader::colour(sj["focus"]["outline"].str(), skin->focusOutline);
     skin->modalVeil = Loader::colour(sj["modal"]["veil"].str(), skin->modalVeil);
     skin->closeModal = sj["close"]["modal"].str();
     skin->closeIf = Loader::cond(sj["close"]["if"]);
