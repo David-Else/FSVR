@@ -295,6 +295,8 @@ struct View {
     bool flow = false;           // "flow": "column"
     bool fit = false;            // root view: the window shrinks to its visible widgets
     int gap = 0, animate = 0;    // flow: gap, and px per frame that appearing widgets grow by
+    std::string enter;           // a modal's default button: the widget Enter presses
+    std::string focus;           // a modal's first focus: the widget that has the keyboard when it opens
     Fill fill;
     std::vector<Widget> widgets;
     std::vector<int> order;      // draw order: by layer, then file order
@@ -679,6 +681,9 @@ private:
     bool itemKey(const Hit& h, Key k, unsigned ch, int mods, bool fromHost);   // a chord of one of its menu's items
     std::vector<Item> listRowItems(const Hit& h, int row);   // a list's menu for a row, the row given to it as text data
     void focusStep(const std::string& where);    // the Focus action: to the next or previous group or pane
+    Node* modalNode();                           // the node a modal shows in: the modal's embed, or a popup's root
+    Hit defaultButton();                         // the modal's "enter" button, when it is in sight and enabled
+    void focusModal();                           // the modal's "focus" widget takes the keyboard
     bool focusKey(Key k, bool shift, bool fromHost);
     bool secondCopy(Key k, unsigned ch, int mods, bool fromHost);
     void stepDropdown(const Hit& h, int dir);

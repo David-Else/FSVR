@@ -1086,6 +1086,8 @@ std::shared_ptr<Skin> loadFiles(std::shared_ptr<const Files> all, std::string* e
         v.fit = vj["fit"].flag();
         v.gap = ld.px(vj["gap"].num());
         v.animate = std::max(0, ld.px(vj["animate"].num()));
+        v.enter = vj["enter"].str();
+        v.focus = vj["focus"].str();
         v.fill = ld.fill(vj["fill"]);
         for (auto& wj : vj["widgets"].items) v.widgets.push_back(ld.widget(wj));
         for (int i = 0; i < (int)v.widgets.size(); ++i) v.order.push_back(i);

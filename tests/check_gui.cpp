@@ -171,6 +171,12 @@ struct Ui {   // one instance and its editor, run a block and a GUI tick at a ti
         gui.keyDown(KeyEnter, false, false);
         run(2);
     }
+    // The same, left with Tab: in a dialog Enter would press its default button as well.
+    void fill(const std::string& text) {
+        typeKeys(text);
+        gui.keyDown(KeyTab, false, false);
+        run(2);
+    }
     // How many of a browser list's rows hold text, counted from the list's top as it is scrolled, the last
     // one cut by the list's bottom left out: the rows past the data are drawn too, in the same fill, but empty.
     // The list's outer 3 px are left out, where the focus ring runs when the list has the keyboard.
@@ -1464,7 +1470,7 @@ int main() {
         u.click(M + "name");
         CHECK(u.altKey('F'), "a text field being edited let Alt+F through to the host");
         CHECK(u.ui().find("\"view\":\"page_filter\"") == std::string::npos, "Alt+F changed the page while a text field was being edited");
-        u.gui.keyDown(KeyEnter, false, false);   // commits, so what the chord did or did not type shows up
+        u.gui.keyDown(KeyTab, false, false);   // commits, so what the chord did or did not type shows up (Enter would save too)
         u.run(2);
         CHECK(u.data("save.name") == was, "Alt+F typed into the field being edited: \"%s\"", u.data("save.name").c_str());
         // Escape abandons the edit, and is the editor's: a host that closes the plug-in's window on Escape
@@ -1476,9 +1482,9 @@ int main() {
         u.run(2);
         CHECK(u.data("save.name") == was, "Escape did not abandon the edit: \"%s\"", u.data("save.name").c_str());
         u.click(M + "name");
-        u.type("Zap Edit");
+        u.fill("Zap Edit");
         u.click(M + "bank_name");
-        u.type("GUI Bank");
+        u.fill("GUI Bank");
         CHECK(u.data("save.name") == "Zap Edit" && u.data("save.bank_name") == "GUI Bank", "typing gave \"%s\" and \"%s\"", u.data("save.name").c_str(),
               u.data("save.bank_name").c_str());
         u.click(M + "save");
@@ -1632,7 +1638,7 @@ int main() {
         CHECK(u.until([&] { return u.gui.modal() == "dialog_rename" && u.data("item.new_name") == "Zap Edit"; }), "Rename opened on \"%s\"", u.data("item.new_name").c_str());
         u.settle();
         u.click(M + "name");
-        u.type("Zap Two");
+        u.fill("Zap Two");
         u.click(M + "rename");
         CHECK(u.until([&] { return u.data("browse.perf.list").find("\tZap Two\t") != std::string::npos; }), "Rename did not rename (%s)", u.data("live.message").c_str());
         u.row("pages/library/perfs_bank", 0, true);
@@ -1657,12 +1663,17 @@ int main() {
         u.click(M + "delete");
         CHECK(u.until([&] { return u.lineOf("bank.list", "GUI Bank") == 0; }), "deleting the bank's only preset left the bank");
 
-        // ---- a bank's right-click menu: Rename, Delete -----------------------------------------------
+        // ---- a bank's right-click menu: Rename, Delete; and the same from the keyboard, with Enter in each dialog
+        auto press = [&](Key k) {
+            const bool used = u.gui.keyDown(k, false, false);
+            u.run(2);
+            return used;
+        };
         u.openSave([&] { u.click("topbar/save_menu"); u.choose("Save Current Preset..."); });
         CHECK(u.data("save.bank_name") == "My Presets", "the new bank offered is \"%s\"", u.data("save.bank_name").c_str());
         u.row(M + "banks", 0);
-        u.click(M + "save");   // into the offered new bank, "My Presets"
-        CHECK(u.until([&] { return u.lineOf("bank.list", "My Presets") > 0; }), "Save did not make \"My Presets\"");
+        CHECK(press(KeyEnter), "Enter in the Save dialog was left to the host");   // Save, into the offered new bank, "My Presets"
+        CHECK(u.until([&] { return u.lineOf("bank.list", "My Presets") > 0; }), "Enter in the Save dialog did not make \"My Presets\"");
         u.row("pages/library/banks", 0, true);
         u.menuIs({"Bank: Yamaha FS1R", "-", "Rename", "Delete"}, "the factory bank's");
         u.choose("Delete");
@@ -1670,18 +1681,23 @@ int main() {
         u.click(M + "cancel");
         u.row("pages/library/banks", u.lineOf("bank.list", "My Presets"), true);
         u.menuIs({"Bank: My Presets", "-", "Rename", "Delete"}, "a user bank's");
-        u.choose("Rename");
-        CHECK(u.until([&] { return u.gui.modal() == "dialog_bank_rename" && u.data("bank.name") == "My Presets" && u.data("bank.new_name") == "My Presets"; }),
-              "Rename Bank has no name (\"%s\")", u.data("bank.name").c_str());
+        u.gui.keyDown(KeyEscape, false, false);
+        // F2 on the selected row opens Rename with the name focused; the first key replaces it, Enter renames
+        u.row("pages/library/banks", u.lineOf("bank.list", "My Presets"));
         u.settle();
-        u.click(M + "name");
-        u.type("Renamed Bank");
-        u.click(M + "rename");
-        CHECK(u.until([&] { return u.lineOf("bank.list", "Renamed Bank") > 0 && u.lineOf("bank.list", "My Presets") == 0; }), "Rename Bank did not rename");
-        u.row("pages/library/banks", u.lineOf("bank.list", "Renamed Bank"), true);
-        u.choose("Delete");
-        CHECK(u.until([&] { return u.gui.modal() == "dialog_bank_delete" && u.data("bank.name") == "Renamed Bank"; }), "Delete Bank asked about \"%s\"", u.data("bank.name").c_str());
-        u.click(M + "delete");
+        CHECK(press(KeyF2) && u.until([&] { return u.gui.modal() == "dialog_bank_rename" && u.data("bank.name") == "My Presets" && u.data("bank.new_name") == "My Presets"; }),
+              "F2 on the bank's row opened \"%s\" on \"%s\"", u.gui.modal().c_str(), u.data("bank.name").c_str());
+        u.settle();
+        CHECK(u.gui.focusPath() == M + "name" && !u.gui.typing(), "Rename Bank opened with the focus on \"%s\"", u.gui.focusPath().c_str());
+        u.typeKeys("Renamed Bank");
+        press(KeyEnter);
+        CHECK(u.until([&] { return u.lineOf("bank.list", "Renamed Bank") > 0 && u.lineOf("bank.list", "My Presets") == 0; }), "Enter in Rename Bank did not rename");
+        // Delete on the selected row asks, and Enter deletes
+        u.row("pages/library/banks", u.lineOf("bank.list", "Renamed Bank"));
+        u.settle();
+        CHECK(press(KeyDelete) && u.until([&] { return u.gui.modal() == "dialog_bank_delete" && u.data("bank.name") == "Renamed Bank"; }),
+              "Delete on the bank's row asked about \"%s\"", u.data("bank.name").c_str());
+        press(KeyEnter);
         CHECK(u.until([&] { return u.lineOf("bank.list", "Renamed Bank") == 0; }) && fs::exists(tmp / "Library" / "Deleted" / "Renamed Bank.syx"),
               "Delete Bank did not move the bank to Deleted");
 
@@ -1864,10 +1880,11 @@ int main() {
             key(KeyHome);
             loads("Zap !");
 
-            // the Save dialog: Tab from nothing starts at its first control and stays inside; a field it reaches waits
-            // for its first key, which replaces the text
+            // the Save dialog opens with the name focused, and Tab stays inside; a field the focus reaches waits for
+            // its first key, which replaces the text
             CHECK(u.openSave([&] { u.click("topbar/save_menu"); u.choose("Save Current Preset..."); }), "Save Current Preset did not open the Save modal");
-            CHECK(focus().empty() && key(KeyTab) && focus() == M + "banks" && !u.gui.typing(), "Tab in the Save dialog went to \"%s\"", focus().c_str());
+            CHECK(focus() == M + "name" && !u.gui.typing(), "the Save dialog opened with the focus on \"%s\", not the name", focus().c_str());
+            CHECK(key(KeyTab, true) && focus() == M + "banks" && !u.gui.typing(), "Shift+Tab from the name went to \"%s\"", focus().c_str());
             CHECK(key(KeyHome) && u.get("save.bank") == 0 && u.shows(M + "bank_name"), "Home in its bank list did not choose <New Bank>");
             u.shot("focus_dialog");
             CHECK(key(KeyTab) && focus() == M + "name" && !u.gui.typing(), "Tab went to \"%s\", typing %d", focus().c_str(), u.gui.typing());
@@ -1879,10 +1896,9 @@ int main() {
             for (int k = 0; k < 3; ++k) key(KeyTab);   // the bank list, the name, the bank's name
             CHECK(focus() == M + "bank_name" && key(KeyTab) && focus() == M + "banks" && !u.gui.typing(), "Tab from the last field went to \"%s\"", focus().c_str());
             CHECK(key(KeyTab, true) && focus() == M + "bank_name" && !u.gui.typing(), "Shift+Tab from the first went to \"%s\"", focus().c_str());
-            // Escape lets go of the field; the next one closes the dialog
-            CHECK(key(KeyEscape) && focus().empty() && u.gui.modal() == "dialog_save", "Escape in a field left the focus on \"%s\", the modal \"%s\"", focus().c_str(), u.gui.modal().c_str());
-            key(KeyEscape);
-            CHECK(u.gui.modal().empty() && focus() == list, "after the Save dialog the focus is on \"%s\"", focus().c_str());
+            // Escape on a focused field closes the dialog, as Cancel does
+            CHECK(key(KeyEscape) && u.gui.modal().empty() && focus() == list, "after Escape in the Save dialog the modal is \"%s\", the focus on \"%s\"",
+                  u.gui.modal().c_str(), focus().c_str());
             key(KeyEscape);
             CHECK(focus().empty() && !u.gui.wantsKeys(), "Escape did not let go of the list");
         }

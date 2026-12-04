@@ -2186,6 +2186,28 @@ void Gui::focusStep(const std::string& where) {
     setFocus(order[firsts[(size_t)to]]);
 }
 
+Node* Gui::modalNode() {
+    if (isPopup_) return &root_;
+    if (modalShown_.empty() || modalBox_ < 0 || !visible(root_.w[modalBox_])) return nullptr;
+    return root_.w[modalBox_].child.get();
+}
+
+// The button Enter presses in a modal: its view's "enter", when it shows and takes input.
+Hit Gui::defaultButton() {
+    Node* n = modalNode();
+    Hit b;
+    if (!n || !n->view || n->view->enter.empty() || !findWidget(*n, n->view->enter, b, false)) return {};
+    return reachable(b) ? b : Hit{};
+}
+
+// A modal opening: its view's "focus" widget has the keyboard. A text box waits for its first key to start
+// typing, so it copies its text no sooner than that, by when the processor has filled it in.
+void Gui::focusModal() {
+    Node* n = modalNode();
+    Hit f;
+    if (n && n->view && !n->view->focus.empty() && findWidget(*n, n->view->focus, f, false) && focusable(f)) setFocus(f);
+}
+
 // Shift+F10 or the menu key on the focused control: its right-click menu, under it, or a list's for its selected
 // row, under that row. A control with no menu of its own has the menu of the group box it sits in. Whether there
 // is one; open: and opens it.
@@ -2275,7 +2297,7 @@ bool Gui::focusKey(Key k, bool shift, bool fromHost) {
     case Kind::Dial: uses = uses || upDown || side || page || ends || reset; break;
     case Kind::Dropdown: uses = uses || upDown || ends || reset || k == KeyEnter; break;
     case Kind::List: uses = uses || upDown || page || ends || (k == KeyDelete && w.source == Widget::MidiMap); break;
-    case Kind::Textbox: uses = uses || side || ends || reset || k == KeyEnter; break;
+    case Kind::Textbox: uses = uses || side || ends || reset || (k == KeyEnter && !defaultButton()); break;
     default: break;
     }
     if (!uses) return false;
@@ -2283,8 +2305,9 @@ bool Gui::focusKey(Key k, bool shift, bool fromHost) {
     const int far = 1 << 20;   // more steps than a range holds, so Home and End stop at its ends
     if (k == KeyTab) {
         tabFocus(shift ? -1 : 1, h);
-    } else if (k == KeyEscape) {
+    } else if (k == KeyEscape) {   // lets go; in a modal, closes it as its Cancel would
         setFocus({});
+        if (modalNode()) dismiss();
         releaseKeys();
     } else if (w.kind == Kind::List) {
         listKey(h, k);
@@ -2549,6 +2572,9 @@ bool Gui::keyDown(Key k, bool shift, bool ctrl, bool alt, unsigned ch, bool from
         if (modalShown_.empty() && !isPopup_) return runKey(k, ch, shift, ctrl, alt, fromHost);
         if (k == KeyTab && !ctrl && !alt) tabFocus(shift ? -1 : 1, {});   // into a modal's controls, from its first or its last
         else if (k == KeyEscape) dismiss();   // Escape closes a modal, as its Cancel would
+        else if (k == KeyEnter && !ctrl && !alt) {   // and Enter presses its default button, as its OK would
+            if (const Hit b = defaultButton()) act(b);
+        }
         return true;
     }
     Edit& e = edit_;
@@ -2569,6 +2595,7 @@ bool Gui::keyDown(Key k, bool shift, bool ctrl, bool alt, unsigned ch, bool from
     case KeyEnter:
         if (!e.multiline || ctrl) {
             finishEdit(true);
+            if (const Hit b = defaultButton()) act(b);   // in a modal, what was typed is what its OK takes
             return true;
         }
         editInsert("\n");
@@ -3634,6 +3661,8 @@ void Gui::syncModal() {
     if (!v.empty() && !popped) show(root_, modalBox_, v, {});
     else relayout();
     if (v.empty()) setFocus(hitAt(behind_));
+    else if (popped) popup_->focusModal();
+    else focusModal();
     if (window) platformFocus(window, live(focus_) || (!v.empty() && !popped));
 }
 
