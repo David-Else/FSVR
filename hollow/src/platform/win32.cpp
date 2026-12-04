@@ -620,7 +620,8 @@ static void fillMenu(HMENU m, const std::vector<MenuEntry>& items) {
             fillMenu(sub, e.items);
             AppendMenuW(m, MF_POPUP | MF_STRING | brk, (UINT_PTR)sub, wide(e.label).c_str());
         } else {
-            AppendMenuW(m, MF_STRING | brk | (e.checked ? MF_CHECKED : 0) | (e.disabled ? MF_GRAYED : 0), (UINT_PTR)(e.id + 1), wide(e.label).c_str());
+            const std::string text = e.shortcut.empty() ? e.label : e.label + "\t" + e.shortcut;   // the shortcut right-aligned
+            AppendMenuW(m, MF_STRING | brk | (e.checked ? MF_CHECKED : 0) | (e.disabled ? MF_GRAYED : 0), (UINT_PTR)(e.id + 1), wide(text).c_str());
         }
     }
 }

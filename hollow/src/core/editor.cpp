@@ -2213,6 +2213,45 @@ bool Gui::focusMenu(const Hit& h, bool open) {
     return true;
 }
 
+// A chord of one of the focused control's menu items (its "key") chooses that item, as a pick from the menu does:
+// a list's for its selected row. A control with no menu of its own has its box's, as for Shift+F10.
+bool Gui::itemKey(const Hit& h, Key k, unsigned ch, int mods, bool fromHost) {
+    const Widget& w = wid(h);
+    Hit owner = h;
+    if (w.context.empty() && w.kind != Kind::List) {
+        const int box = groupBox(h);
+        if (box < 0) return false;
+        owner = {h.node, box, gen_};
+    }
+    std::function<const Item*(const std::vector<Item>&)> find = [&](const std::vector<Item>& items) -> const Item* {
+        for (auto& it : items) {
+            if (it.separator || it.disabled) continue;
+            for (const Binding& b : it.keys)
+                if ((b.shift ? 1 : 0) + (b.ctrl ? 2 : 0) + (b.alt ? 4 : 0) == mods && (b.ch ? b.ch == ch : b.key == k)) return &it;
+            if (const Item* sub = find(it.items)) return sub;
+        }
+        return nullptr;
+    };
+    const Item* hit = find(wid(owner).context);
+    if (!hit) return false;
+    if (secondCopy(k, ch, mods, fromHost)) return true;
+    const Item it = *hit;   // a copy: what it runs may change the tree under it
+    if (w.kind == Kind::List && w.json.has("contextRow")) {
+        int total = 0;
+        listModel(*h.node, h.i, &total);
+        if (listRowItems(h, listSelected(*h.node, h.i, total)).empty()) return true;   // no row selected: nothing to act on
+    }
+    if (it.action.type != Action::None) {
+        runAction(*owner.node, owner.i, it.action);
+        return true;
+    }
+    begin(owner);
+    setPlain(owner, it.value);
+    end();
+    runAction(*owner.node, owner.i, wid(owner).action);
+    return true;
+}
+
 // A named key for the focused control, true when the control has a use for it. Tab moves on and Escape lets go.
 // The arrows step a number or a dial by one of its steps, ten with Shift or by Page Up and Page Down, and a
 // dropdown to the choice above or below. Home and End go to the ends: of the range, of a dropdown's choices.
@@ -2504,6 +2543,7 @@ bool Gui::keyDown(Key k, bool shift, bool ctrl, bool alt, unsigned ch, bool from
             }
         }
         if (live(focus_) && k != KeyNone && !ctrl && !alt && focusKey(k, shift, fromHost)) return true;
+        if (live(focus_) && itemKey(focus_, k, ch, (shift ? 1 : 0) | (ctrl ? 2 : 0) | (alt ? 4 : 0), fromHost)) return true;
         // The skin's shortcuts get the key; a modal keeps them to itself, since its own controls are what the
         // keyboard is for while it is up.
         if (modalShown_.empty() && !isPopup_) return runKey(k, ch, shift, ctrl, alt, fromHost);
@@ -2855,6 +2895,8 @@ void Gui::itemMenu(const Hit& h, const std::vector<Item>& items, Rect at, const 
             e.disabled = it.disabled;
             e.columnBreak = it.columnBreak;
             e.check = it.check;
+            if (!it.keys.empty()) e.shortcut = chordName(it.keys[0]);   // its own key, else a binding that does the same
+            else if (const Binding* b = it.action.type != Action::None ? bindingFor(it.action) : nullptr) e.shortcut = chordName(*b);
             bool on = it.action.type != Action::None ? activeAction(it.action) : std::abs(it.value - v) < 1e-9;
             e.current = current && !it.separator && it.items.empty() && it.action.type == Action::None && on;
             e.checked = it.check && on;
@@ -3012,6 +3054,13 @@ std::vector<std::string> Gui::menuLabels() const {
     return out;
 }
 
+std::vector<std::string> Gui::menuShortcuts() const {
+    std::vector<std::string> out;
+    if (!menus_.empty())
+        for (auto& e : menus_.back().items) out.push_back(e.shortcut);
+    return out;
+}
+
 bool Gui::chooseMenu(const std::string& label) {
     if (menus_.empty()) return false;
     for (auto& e : menus_.back().items)
@@ -3041,7 +3090,8 @@ void Gui::openSkinned(size_t level, std::vector<MenuEntry> items, Rect at, bool 
         const MenuEntry& e = items[k];
         if (e.columnBreak && k > 0) { ++cols; colH = 0; }   // columns side by side, as the native menus have them
         m.col.push_back(cols - 1);
-        if (!e.separator) w = std::max(w, f.width(e.label) + (e.items.empty() ? 0 : sk.dp(10)));
+        if (!e.separator)
+            w = std::max(w, f.width(e.label) + (e.items.empty() ? 0 : sk.dp(10)) + (e.shortcut.empty() ? 0 : sk.dp(24) + f.width(e.shortcut)));
         colH += e.separator ? st->separatorHeight : st->rowHeight;
         h = std::max(h, colH);
         if (e.current) m.sel = (int)k;
@@ -3168,6 +3218,7 @@ void Gui::paintMenu(Canvas& c, const Menu& m) {
             }
         }
         drawText(c, f, e.label, {textX, textY, row.x + row.w - textX, f.height}, 0, 0, false);
+        if (!e.shortcut.empty()) drawText(c, f, e.shortcut, {textX, textY, row.x + row.w - textX, f.height}, 2, 0, false);
         if (!e.items.empty()) {
             if (st.arrow >= 0) {
                 const Image& img = skin_->images[st.arrow];

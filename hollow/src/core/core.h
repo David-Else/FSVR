@@ -147,6 +147,7 @@ struct Item {                    // dropdown and context menu entries
     double value = 0;
     bool separator = false, check = false, columnBreak = false;
     bool disabled = false;       // shown, never chosen (a heading)
+    std::vector<Binding> keys;   // "key": chords that choose it while its widget has the focus (their action unused)
     Action action;               // run when chosen, instead of setting the value
     std::vector<Item> items;     // a submenu
 };
@@ -409,6 +410,7 @@ struct MenuEntry {
     bool current = false;         // highlighted when the menu opens
     bool columnBreak = false;     // native menus: starts a new column
     bool disabled = false;        // shown, never highlighted or chosen
+    std::string shortcut;         // the chord that runs it, drawn at the right ("F2", "Ctrl+S")
     std::vector<MenuEntry> items; // a submenu
 };
 PlatformWindow* platformOpen(void* parent, Gui* gui);
@@ -564,6 +566,7 @@ public:
     bool widgetRect(const std::string& path, Rect& r);   // a visible widget's rect, by embed path and name
     std::string tipOf(const std::string& path);           // the tooltip it would show, its shortcut included
     std::vector<std::string> menuLabels() const;          // the open (deepest) menu's items, "-" a separator
+    std::vector<std::string> menuShortcuts() const;       // and the chord each shows at its right, "" for none
     bool chooseMenu(const std::string& label);           // picks an item of the open menu, as a click would
     const std::string& modal() const { return modalShown_; }
     std::string focusPath() const;                        // the focused control, by embed path and name; "" when none
@@ -673,6 +676,7 @@ private:
     void tabFocus(int dir, const Hit& from);
     int groupBox(const Hit& h) const;            // the innermost group box around the control, -1 for none
     bool focusMenu(const Hit& h, bool open);     // Shift+F10: the control's menu, or its box's
+    bool itemKey(const Hit& h, Key k, unsigned ch, int mods, bool fromHost);   // a chord of one of its menu's items
     std::vector<Item> listRowItems(const Hit& h, int row);   // a list's menu for a row, the row given to it as text data
     void focusStep(const std::string& where);    // the Focus action: to the next or previous group or pane
     bool focusKey(Key k, bool shift, bool fromHost);

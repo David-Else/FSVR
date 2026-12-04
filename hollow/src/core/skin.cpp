@@ -790,6 +790,11 @@ struct Loader {
             item.value = it["value"].num();
             item.check = it["check"].flag();
             item.columnBreak = it["columnBreak"].flag();
+            const Json& keys = it["key"];   // "f2", or several: ["delete", "backspace"]
+            for (size_t k = 0; k < (keys.type == Json::Array ? keys.size() : keys.type == Json::String ? 1 : 0); ++k) {
+                Binding b;
+                if (chord(keys.type == Json::Array ? keys[k].str() : keys.str(), b)) item.keys.push_back(b);
+            }
             item.action = action(it["action"]);
             if (depth < 8) item.items = items(it["items"], depth + 1);
             out.push_back(std::move(item));

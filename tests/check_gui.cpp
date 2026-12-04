@@ -1808,7 +1808,7 @@ int main() {
             CHECK(reaches(KeyEnd, 383) && reaches(KeyDown, 383), "End, and Down at the end, left program %g, %d rows lit", u.get("perf.program"), litRows());
             CHECK(reaches(KeyUp, 382), "Up from the last row left program %g, %d rows lit", u.get("perf.program"), litRows());
             CHECK(reaches(KeyHome, 0) && u.lit(list, 0), "Home left program %g, \"%s\" loaded", u.get("perf.program"), u.data("perf.name").c_str());
-            CHECK(!key(KeyLeft) && !key(KeyRight) && !key(KeyEnter) && !u.gui.keyDown(KeyNone, false, false), "a focused list took Left, Right, Enter or Space from the host");
+            CHECK(!key(KeyLeft) && !key(KeyRight) && !u.gui.keyDown(KeyNone, false, false), "a focused list took Left, Right or Space from the host");
             // with a filter the keys move among the rows it leaves: Zap ! and, a hundred rows on, Zapper
             u.click("pages/library/filter");
             u.typeKeys("zap");
@@ -1826,8 +1826,32 @@ int main() {
             CHECK(reaches(KeyDown, 1) && key(KeyF10, true) && u.data("item.context").rfind("1\tA002\tShaman", 0) == 0, "Shift+F10 on Shaman's row named \"%s\"",
                   u.data("item.context").c_str());
             CHECK(u.gui.menuLabels().size() > 2 && u.gui.menuLabels()[0] == "Performance: Shaman", "Shift+F10 on Shaman's row opened no menu of its own");
+            {   // the menu names the keys that choose its items without it
+                const std::vector<std::string> want = {"", "", "F2", "Delete", "", "Enter", "Ctrl+C", "Ctrl+V", "", ""};
+                std::string got;
+                for (auto& s : u.gui.menuShortcuts()) got += "[" + s + "]";
+                CHECK(u.gui.menuShortcuts() == want, "the row's menu names its keys as %s", got.c_str());
+            }
+            u.shot("focus_row_menu");
             key(KeyEscape);
-            CHECK(focus() == list && reaches(KeyHome, 0), "Escape from the row's menu left the focus on \"%s\"", focus().c_str());
+            // and those keys choose them on the selected row, with no menu open
+            CHECK(focus() == list && key(KeyF2) && u.until([&] { return u.gui.modal() == "dialog_rename"; }) && u.data("item.context").rfind("1\tA002", 0) == 0,
+                  "F2 on Shaman's row opened \"%s\" for \"%s\"", u.gui.modal().c_str(), u.data("item.context").c_str());
+            key(KeyEscape);
+            CHECK(u.gui.modal().empty() && focus() == list && key(KeyEnter) && u.until([&] { return u.gui.modal() == "dialog_attributes"; }),
+                  "Enter on the row opened \"%s\", the focus on \"%s\"", u.gui.modal().c_str(), focus().c_str());
+            key(KeyEscape);
+            CHECK(key(KeyDelete) && u.until([&] { return u.gui.modal() == "dialog_delete"; }), "Delete on the row opened \"%s\"", u.gui.modal().c_str());
+            key(KeyEscape);
+            CHECK(key(KeyBackspace) && u.until([&] { return u.gui.modal() == "dialog_delete"; }), "Backspace on the row opened \"%s\"", u.gui.modal().c_str());
+            key(KeyEscape);
+            u.st->setData("live.message", "");
+            CHECK(u.gui.keyDown(KeyNone, false, true, false, 'C') && u.until([&] { return u.data("live.message").rfind("Copied", 0) == 0; }),
+                  "Ctrl+C on the row said \"%s\"", u.data("live.message").c_str());
+            CHECK(u.gui.keyDown(KeyNone, false, true, false, 'V') && u.data("item.request") == "paste", "Ctrl+V on the row asked \"%s\"", u.data("item.request").c_str());
+            u.settle();
+            CHECK(!u.chord('X', false, false) && !u.gui.keyDown(KeyF3, false, false), "a focused row took X or F3, keys none of its items has");
+            CHECK(focus() == list && reaches(KeyHome, 0), "the row's keys left the focus on \"%s\"", focus().c_str());
 
             // a dialog with nothing to focus: the list under it has the keyboard again when it closes
             u.row(list, 1, true);

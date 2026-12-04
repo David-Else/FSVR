@@ -198,6 +198,7 @@ The unit has no keyboard for this either, so it is ours too (issue #32): a contr
 | Enter | Opens it for typing a value | Opens its menu | |
 | A digit, Minus, Period | Starts typing a value, replacing the old one | | |
 | Shift+F10, Menu key | Its box's right-click menu | the same | The selected row's right-click menu |
+| F2, Delete or Backspace, Enter, Ctrl+C, Ctrl+V | | | In the browser: Rename, Delete, Edit Attributes, Copy and Paste Attributes of the selected row |
 | Tab, Shift+Tab | The next control, the one before | the same | the same |
 | Alt+Period, Alt+Comma | The first control of the next group, of the one before | the same | the same |
 | F6, Shift+F6 | The first control of the next pane, of the one before | the same | the same |
@@ -205,6 +206,7 @@ The unit has no keyboard for this either, so it is ours too (issue #32): a contr
 
 - **A knob or a fader and the number under it are one control.** A press on either puts the ring on the number, where the value reads and where Enter types one, so Tab stops once for each parameter.
 - **Shift+F10 and the menu key open the right-click menu from the keyboard**, as they do in Windows and browsers. A control has the menu of the box it sits in: on the Operator page the operator's Copy and Paste (the envelope's in the envelope box), in a Parts column the part's, on Ops and KeySc each row's operator, on Env each envelope's. A right-click on a box's empty area opens the same menu. In the browser it is the selected row's menu. The menus take the arrows and Enter.
+- **The browser's row menus name their keys**, F2 Rename, Delete, Enter Edit Attributes, Ctrl+C and Ctrl+V for the attributes, and those keys act on the selected row with no menu open, as in Explorer and the Finder. Backspace deletes too, since a Mac's Delete key is Backspace. The menu items carry the keys (`"key"` in `library_browser.json`), so the two never drift apart.
 - **A list's keys do what a click on the row does**, so Up and Down in the browser load one preset after another, and the row stays in sight as the list scrolls a row at a time.
 - **A button, the piano and the plots leave the focus where it is.** So a value can be nudged while notes are played on the on-screen keyboard, and Alt+1 to Alt+8 keep the ring on the same control of the next operator: Fine on operator 1, Up, Alt+2, Up. Another page drops it, as a control does that goes out of sight (Form, when Alt+N shows the unvoiced operators), and a press on empty space lets go as Escape does.
 - **The focused control takes those keys and no others.** Space, the letters and any chord with Ctrl or Alt still reach the shortcuts and the host. With nothing focused the arrows, Tab and the rest are the host's as before.
