@@ -2117,16 +2117,13 @@ std::vector<Hit> Gui::focusOrder() {
     return out;
 }
 
-// Tab: the control after `from`, or the one before it, round the ends; from none, the first or the last. A text
-// box opens for typing, its text selected, so a dialog's fields are typed into one after another.
+// Tab: the control after `from`, or the one before it, round the ends; from none, the first or the last.
 void Gui::tabFocus(int dir, const Hit& from) {
     const std::vector<Hit> order = focusOrder();
     if (order.empty()) return;
     const auto at = live(from) ? std::find(order.begin(), order.end(), from) : order.end();
     const size_t n = order.size();
-    const Hit h = order[at == order.end() ? (dir > 0 ? 0 : n - 1) : ((size_t)(at - order.begin()) + n + dir) % n];
-    setFocus(h);
-    if (wid(h).kind == Kind::Textbox) startEdit(h, false, 0, 0);
+    setFocus(order[at == order.end() ? (dir > 0 ? 0 : n - 1) : ((size_t)(at - order.begin()) + n + dir) % n]);
 }
 
 // The plate the control's centre is in, drawn with one of the skin's "focus" "groups" images, the smallest when
@@ -2186,7 +2183,8 @@ void Gui::focusStep(const std::string& where) {
 // dropdown to the choice above or below. Home and End go to the ends: of the range, of a dropdown's choices.
 // Delete and Backspace (the delete key of a keyboard that has only one) set the default. In a list the up and
 // down arrows, Home, End and the Page keys move the selection. Enter opens what there is to open: a number for
-// typing, a dropdown's menu. A text box has the focus only while it is typed into, so its keys are text entry's.
+// typing, a dropdown's menu. A text box that has the focus but is not being typed into starts typing on an
+// arrow, Home, End, Delete, Backspace or Enter, and the key then does what it does in the text.
 bool Gui::focusKey(Key k, bool shift, bool fromHost) {
     const Hit h = focus_;
     const Widget& w = wid(h);
@@ -2198,6 +2196,7 @@ bool Gui::focusKey(Key k, bool shift, bool fromHost) {
     case Kind::Dial: uses = uses || upDown || side || page || ends || reset; break;
     case Kind::Dropdown: uses = uses || upDown || ends || reset || k == KeyEnter; break;
     case Kind::List: uses = uses || upDown || page || ends || (k == KeyDelete && w.source == Widget::MidiMap); break;
+    case Kind::Textbox: uses = uses || side || ends || reset || k == KeyEnter; break;
     default: break;
     }
     if (!uses) return false;
@@ -2210,6 +2209,9 @@ bool Gui::focusKey(Key k, bool shift, bool fromHost) {
         releaseKeys();
     } else if (w.kind == Kind::List) {
         listKey(h, k);
+    } else if (w.kind == Kind::Textbox) {
+        startEdit(h, false, 0, 0);
+        if (editing_on_ && k != KeyEnter) keyDown(k, shift, false, false);
     } else if (k == KeyEnter) {
         if (w.kind == Kind::Dropdown) dropdown(h);
         else startEdit(h, false, 0, 0);
@@ -2447,6 +2449,20 @@ bool Gui::keyDown(Key k, bool shift, bool ctrl, bool alt, unsigned ch, bool from
         // The focused control takes the named keys it has a use for. Any other, and every key that types, goes
         // on as if nothing had the keyboard, so Space still reaches the host's transport.
         if (live(focus_) && !focusable(focus_)) setFocus({});   // it was hidden or disabled since
+        // The first key of a value or a name starts typing it, the old text selected so the key replaces it: a
+        // digit, minus or point on a number that can be typed into, any key that types on a text box. The
+        // character comes next. Shift+digit stays a chord.
+        if (live(focus_) && k == KeyNone && !ctrl && !alt) {
+            const Widget& w = wid(focus_);
+            const bool digit = (ch >= '0' && ch <= '9') || ch == '-' || ch == '.';
+            if ((w.kind == Kind::Number && w.editable && digit && !shift) || w.kind == Kind::Textbox) {
+                startEdit(focus_, false, 0, 0);
+                if (editing_on_) {
+                    charPending_ = true;
+                    return true;
+                }
+            }
+        }
         if (live(focus_) && k != KeyNone && !ctrl && !alt && focusKey(k, shift, fromHost)) return true;
         // The skin's shortcuts get the key; a modal keeps them to itself, since its own controls are what the
         // keyboard is for while it is up.

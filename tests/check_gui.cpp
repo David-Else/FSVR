@@ -159,7 +159,7 @@ struct Ui {   // one instance and its editor, run a block and a GUI tick at a ti
         for (size_t k = 0; k < text.size(); ++k) {
             const char c = text[k];
             const unsigned ch = c >= 'a' && c <= 'z' ? (unsigned)(c - 'a' + 'A')   // the key, as a platform reports it
-                              : (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? (unsigned)c : 0;
+                              : (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ',' ? (unsigned)c : 0;
             gui.keyDown(KeyNone, false, false, false, ch);
             CHECK(gui.charPending(), "typing \"%s\": the key for '%c' took its own character", text.c_str(), c);
             if (gui.charPending()) gui.keyChar((unsigned char)c);
@@ -781,6 +781,14 @@ int main() {
             CHECK(key(KeyEnter) && u.gui.typing(), "Enter did not open the focused number for typing");
             u.type("42");
             CHECK(u.get(rate) == 42 && !u.gui.typing() && focus() == field, "typing 42 left %g, the focus on \"%s\"", u.get(rate), focus().c_str());
+            // a digit, minus or point on the focused number starts typing, the old value replaced; Shift+digit stays a chord
+            u.type("17");
+            CHECK(u.get(rate) == 17 && !u.gui.typing() && focus() == field, "typing 17 straight onto the focused number left %g", u.get(rate));
+            u.type("-5");
+            CHECK(u.get(rate) == -5 && focus() == field, "typing -5 straight onto it left %g", u.get(rate));
+            CHECK(u.shiftKey('1') && !u.gui.typing() && u.ui().find("\"part\":\"p1\"") != std::string::npos, "Shift+1 on a focused number started typing");
+            CHECK(!u.chord('A', false, false) && !u.gui.typing(), "a letter on a focused number started typing, or was taken from the host");
+            u.type("42");
             key(KeyEnter);
             u.typeKeys("7");
             CHECK(key(KeyTab) && u.get(rate) == 7 && !u.gui.typing() && focus() == "pages/lfo1_pmod_value", "Tab in a number being typed left %g, the focus on \"%s\"",
@@ -1789,18 +1797,22 @@ int main() {
             key(KeyHome);
             loads("Zap !");
 
-            // the Save dialog: Tab from nothing starts at its first control, opens each field for typing and stays inside
+            // the Save dialog: Tab from nothing starts at its first control and stays inside; a field it reaches waits
+            // for its first key, which replaces the text
             CHECK(u.openSave([&] { u.click("topbar/save_menu"); u.choose("Save Current Preset..."); }), "Save Current Preset did not open the Save modal");
             CHECK(focus().empty() && key(KeyTab) && focus() == M + "banks" && !u.gui.typing(), "Tab in the Save dialog went to \"%s\"", focus().c_str());
             CHECK(key(KeyHome) && u.get("save.bank") == 0 && u.shows(M + "bank_name"), "Home in its bank list did not choose <New Bank>");
             u.shot("focus_dialog");
-            CHECK(key(KeyTab) && focus() == M + "name" && u.gui.typing(), "Tab went to \"%s\", typing %d", focus().c_str(), u.gui.typing());
+            CHECK(key(KeyTab) && focus() == M + "name" && !u.gui.typing(), "Tab went to \"%s\", typing %d", focus().c_str(), u.gui.typing());
             u.typeKeys("Tabbed");
-            CHECK(key(KeyTab) && u.data("save.name") == "Tabbed" && focus() == M + "bank_name" && u.gui.typing(), "Tab from the name left \"%s\", the focus on \"%s\"",
+            CHECK(key(KeyTab) && u.data("save.name") == "Tabbed" && focus() == M + "bank_name" && !u.gui.typing(), "Tab from the name left \"%s\", the focus on \"%s\"",
                   u.data("save.name").c_str(), focus().c_str());
-            CHECK(key(KeyTab) && focus() == M + "banks" && !u.gui.typing(), "Tab from the last field went to \"%s\"", focus().c_str());
-            CHECK(key(KeyTab, true) && focus() == M + "bank_name" && u.gui.typing(), "Shift+Tab from the first went to \"%s\"", focus().c_str());
-            // Escape ends the typing and with it the field's focus; the next one closes the dialog
+            CHECK(key(KeyEnd) && u.gui.typing() && key(KeyBackspace) && key(KeyEscape) && u.data("save.bank_name") == "My Presets" && focus().empty(),
+                  "End, Backspace and Escape on a waiting field left \"%s\", the focus on \"%s\"", u.data("save.bank_name").c_str(), focus().c_str());
+            for (int k = 0; k < 3; ++k) key(KeyTab);   // the bank list, the name, the bank's name
+            CHECK(focus() == M + "bank_name" && key(KeyTab) && focus() == M + "banks" && !u.gui.typing(), "Tab from the last field went to \"%s\"", focus().c_str());
+            CHECK(key(KeyTab, true) && focus() == M + "bank_name" && !u.gui.typing(), "Shift+Tab from the first went to \"%s\"", focus().c_str());
+            // Escape lets go of the field; the next one closes the dialog
             CHECK(key(KeyEscape) && focus().empty() && u.gui.modal() == "dialog_save", "Escape in a field left the focus on \"%s\", the modal \"%s\"", focus().c_str(), u.gui.modal().c_str());
             key(KeyEscape);
             CHECK(u.gui.modal().empty() && focus() == list, "after the Save dialog the focus is on \"%s\"", focus().c_str());
