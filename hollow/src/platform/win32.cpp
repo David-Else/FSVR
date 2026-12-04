@@ -82,16 +82,20 @@ static bool forwardKey(PlatformWindow* w, UINT msg, WPARAM wp, LPARAM lp) {
     return true;
 }
 
-// A virtual key as a chord names it: a letter or a digit is its own ASCII code, and the minus, plus and
-// period keys, the keypad's minus and plus with them, are '-', '=' and '.'. 0 for any other key.
+// A virtual key as a chord names it: a letter or a digit is its own ASCII code, and the minus, plus, period
+// and comma keys are '-', '=', '.' and ','. The keypad counts as the main keys: its digits, minus, plus and
+// decimal point. 0 for any other key.
 static unsigned chordChar(unsigned vk) {
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return vk;
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return '0' + (vk - VK_NUMPAD0);
     switch (vk) {
     case VK_OEM_MINUS:
     case VK_SUBTRACT: return '-';
     case VK_OEM_PLUS:
     case VK_ADD: return '=';
-    case VK_OEM_PERIOD: return '.';
+    case VK_OEM_PERIOD:
+    case VK_DECIMAL: return '.';
+    case VK_OEM_COMMA: return ',';
     default: return 0;
     }
 }
@@ -116,13 +120,17 @@ static bool offerKey(Gui& g, WPARAM wp) {
     case VK_RETURN: k = KeyEnter; break;
     case VK_ESCAPE: k = KeyEscape; break;
     case VK_TAB: k = KeyTab; break;
+    case VK_APPS: k = KeyMenu; break;
     case 'A': k = ctrl ? KeySelectAll : KeyNone; break;
+    default:
+        if (wp >= VK_F1 && wp <= VK_F12) k = Key(KeyF1 + (wp - VK_F1));
+        break;
     }
     return g.keyDown(k, GetKeyState(VK_SHIFT) < 0, ctrl, alt, ch);
 }
 
 static bool modifierKey(WPARAM wp) {
-    return wp == VK_MENU || wp == VK_SHIFT || wp == VK_CONTROL || wp == VK_F10;
+    return wp == VK_MENU || wp == VK_SHIFT || wp == VK_CONTROL;
 }
 
 // ---- the keyboard hook ---------------------------------------------------------------------------
@@ -327,6 +335,7 @@ static LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         keyLog("key msg=%04x wp=%02x used=%d pending=%d focus=%p", (unsigned)msg, (unsigned)wp, (int)used, (int)g.charPending(),
                (void*)GetFocus());
         if (used) return 0;
+        if (!g.skin().keys.empty() && wp == VK_F10) return 0;   // F10 alone starts menu mode, as Alt does
         if (forwardKey(w, msg, wp, lp)) {
             if (wp < 256) w->sentDown[wp] = true;   // so its release follows it there
             w->dropChar = true;                     // and the host types its character from the press
@@ -334,6 +343,8 @@ static LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break;   // not ours and nowhere to send it: DefWindowProc, so Alt+F4 and the system menu still work
     }
+    case WM_CONTEXTMENU:   // the menu key's release, which DefWindowProc turns into this: the editor opened its menu on the press
+        return 0;
     case WM_CHAR:
     case WM_SYSCHAR: {
         // The character of a key we used is used too: forwarding it is what beeps and flashes the title bar,

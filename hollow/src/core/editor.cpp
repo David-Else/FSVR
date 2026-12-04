@@ -2314,12 +2314,15 @@ std::string Gui::chordName(const Binding& b) {
     case KeyEnd: return s + "End";
     case KeyPageUp: return s + "PgUp";
     case KeyPageDown: return s + "PgDn";
+    case KeyMenu: return s + "Menu";
     case KeyBackspace: return s + "Backspace";
     case KeyDelete: return s + "Delete";
     case KeyEnter: return s + "Enter";
     case KeyEscape: return s + "Esc";
     case KeyTab: return s + "Tab";
-    default: return {};
+    default:
+        if (b.key >= KeyF1 && b.key <= KeyF12) return s + "F" + std::to_string(b.key - KeyF1 + 1);
+        return {};
     }
 }
 
@@ -2467,8 +2470,7 @@ bool Gui::keyDown(Key k, bool shift, bool ctrl, bool alt, unsigned ch, bool from
         move = false;
         editChanged();
         break;
-    case KeyPageUp:
-    case KeyPageDown:
+    default:   // the page keys, the F-keys and the menu key type nothing and move nothing
         return true;
     case KeyNone:
         // A printable key: nothing to do with the key itself, since the character it types is the whole of
@@ -3678,7 +3680,7 @@ bool Editor::key(Key k, unsigned character, bool shift, bool ctrl, bool alt) {
     if (!ch) {
         if ((character >= '0' && character <= '9') || (character >= 'A' && character <= 'Z')) ch = character;
         else if (character >= 'a' && character <= 'z') ch = character - 'a' + 'A';
-        else if (character == '-' || character == '=' || character == '.') ch = character;
+        else if (character == '-' || character == '=' || character == '.' || character == ',') ch = character;
         else if (character == '+') ch = '=', shift = true;   // the = key with Shift, where a layout puts it
     }
     if (impl_->gui.window) platformHold(impl_->gui.window, true);

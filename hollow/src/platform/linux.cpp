@@ -107,6 +107,19 @@ static Key keyOf(KeySym k, bool ctrl) {
     case XK_Return: case XK_KP_Enter: return KeyEnter;
     case XK_Escape: return KeyEscape;
     case XK_Tab: return KeyTab;
+    case XK_Menu: return KeyMenu;
+    case XK_F1: return KeyF1;
+    case XK_F2: return KeyF2;
+    case XK_F3: return KeyF3;
+    case XK_F4: return KeyF4;
+    case XK_F5: return KeyF5;
+    case XK_F6: return KeyF6;
+    case XK_F7: return KeyF7;
+    case XK_F8: return KeyF8;
+    case XK_F9: return KeyF9;
+    case XK_F10: return KeyF10;
+    case XK_F11: return KeyF11;
+    case XK_F12: return KeyF12;
     case XK_a: case XK_A: return ctrl ? KeySelectAll : KeyNone;
     default: return KeyNone;
     }
@@ -301,8 +314,14 @@ static void event(PlatformWindow* w, XEvent& e) {
         else if (plain >= XK_0 && plain <= XK_9) ch = (unsigned)plain;
         else if (plain == XK_minus || plain == XK_KP_Subtract) ch = '-';
         else if (plain == XK_equal || plain == XK_KP_Add) ch = '=';
-        else if (plain == XK_period) ch = '.';
-        if (g.keyDown(k, shift, ctrl, alt, ch)) break;
+        else if (plain == XK_period || sym == XK_KP_Decimal) ch = '.';
+        else if (plain == XK_comma) ch = ',';
+        else if (sym >= XK_KP_0 && sym <= XK_KP_9) ch = (unsigned)('0' + (sym - XK_KP_0));   // the keypad's digits, with Num Lock on
+        if (g.keyDown(k, shift, ctrl, alt, ch)) {
+            // a key that started typing into a focused field is its first character
+            if (g.charPending() && !ctrl && n == 1 && (unsigned char)buf[0] >= 32 && buf[0] != 127) g.keyChar((unsigned char)buf[0]);
+            break;
+        }
         if (w->parent != None) {   // not ours: the host's window gets it
             e.xkey.window = w->parent;
             XSendEvent(w->dpy, w->parent, True, KeyPressMask, &e);

@@ -702,6 +702,11 @@ struct Loader {
             else if (tok == "minus") b.ch = '-';
             else if (tok == "equals" || tok == "plus") b.ch = '=';
             else if (tok == "period") b.ch = '.';
+            else if (tok == "comma") b.ch = ',';
+            else if (tok == "menu") b.key = KeyMenu;
+            else if (tok.size() >= 2 && tok.size() <= 3 && tok[0] == 'f' && std::isdigit((unsigned char)tok[1]) &&
+                     std::atoi(tok.c_str() + 1) >= 1 && std::atoi(tok.c_str() + 1) <= 12)
+                b.key = Key(KeyF1 + std::atoi(tok.c_str() + 1) - 1);
             else if (tok == "left") b.key = KeyLeft;
             else if (tok == "right") b.key = KeyRight;
             else if (tok == "up") b.key = KeyUp;

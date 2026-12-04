@@ -32,7 +32,9 @@ inline Key vstVirtualKey(int vkey) {
     case 16: return KeyPageDown;
     case 19: return KeyEnter;      // KEY_ENTER, the numeric pad's
     case 22: return KeyDelete;
-    default: return KeyNone;
+    default:
+        if (vkey >= 40 && vkey <= 51) return Key(KeyF1 + (vkey - 40));   // KEY_F1 to KEY_F12
+        return KeyNone;
     }
 }
 
