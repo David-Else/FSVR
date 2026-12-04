@@ -1368,6 +1368,42 @@ int main() {
             CHECK(u.until([&] { return u.data("part.voice.p2") == u.data("part.voice.p1") && u.get("part.volume.p2") == 77; }) && u.get("part.rcv_ch.p2") == ch,
                   "Paste Part gave part 2 \"%s\" at volume %g on channel %g, from \"%s\" on %g", u.data("part.voice.p2").c_str(), u.get("part.volume.p2"),
                   u.get("part.rcv_ch.p2"), u.data("part.voice.p1").c_str(), ch);
+
+            // Shift+F10 or the menu key opens the focused control's menu, and a control with none has its box's: the
+            // Operator page's boxes the operator's, its envelope box the envelope's, a Parts column its part's. The
+            // menu takes the arrows and Enter. With nothing focused the keys are the host's.
+            auto key = [&](Key k, bool shift = false) {
+                const bool used = u.gui.keyDown(k, shift, false);
+                u.run(2);
+                return used;
+            };
+            u.altKey('1');
+            u.set("op.1.v.coarse.p1", 7), u.set("op.4.v.coarse.p1", 1);
+            u.settle();
+            u.click("pages/fine");
+            CHECK(key(KeyF10, true), "Shift+F10 on Fine was left to the host");
+            u.menuIs({"Operator 1", "-", "Copy Operator", "Paste Operator"}, "Shift+F10 on Fine");
+            key(KeyDown);   // the heading takes no highlight: Down lands on Copy
+            key(KeyEnter);
+            CHECK(u.gui.menuLabels().empty(), "Enter on the highlighted item left the menu open");
+            u.settle();
+            u.altKey('4');
+            CHECK(u.gui.focusPath() == "pages/fine" && key(KeyMenu), "the menu key on operator 4's Fine was left to the host");
+            u.menuIs({"Operator 4", "-", "Copy Operator", "Paste Operator"}, "the menu key on operator 4's Fine");
+            u.choose("Paste Operator");
+            CHECK(u.until([&] { return u.get("op.4.v.coarse.p1") == 7; }), "Paste Operator from the keyboard left operator 4 at Coarse %g", u.get("op.4.v.coarse.p1"));
+            u.click("pages/env_eg_t1");
+            CHECK(key(KeyF10, true), "Shift+F10 on T1 was left to the host");
+            u.menuIs({"Operator 4 Envelope", "-", "Copy Envelope", "Paste Envelope"}, "Shift+F10 in the envelope box");
+            key(KeyEscape);
+            u.click("tab_parts");
+            u.click("pages/note_low_3");
+            CHECK(key(KeyF10, true), "Shift+F10 on part 3's Note Low was left to the host");
+            u.menuIs({"Part 3", "-", "Copy Part", "Paste Part"}, "Shift+F10 in part 3's column");
+            key(KeyEscape);
+            key(KeyEscape);
+            CHECK(u.gui.focusPath().empty() && !key(KeyF10, true) && !key(KeyMenu), "Shift+F10 or the menu key with nothing focused was taken from the host");
+            u.altKey('1');
         }
 
         // ---- the Fseq speed skips 0.5 to 9.9, where nothing plays: the steppers step across, a value there lands on its nearer end
@@ -1785,6 +1821,13 @@ int main() {
             key(KeyEscape);
             u.row(list, 0);
             loads("Zap !");
+
+            // Shift+F10 opens the selected row's menu, the row given to it as a right-click gives it
+            CHECK(reaches(KeyDown, 1) && key(KeyF10, true) && u.data("item.context").rfind("1\tA002\tShaman", 0) == 0, "Shift+F10 on Shaman's row named \"%s\"",
+                  u.data("item.context").c_str());
+            CHECK(u.gui.menuLabels().size() > 2 && u.gui.menuLabels()[0] == "Performance: Shaman", "Shift+F10 on Shaman's row opened no menu of its own");
+            key(KeyEscape);
+            CHECK(focus() == list && reaches(KeyHome, 0), "Escape from the row's menu left the focus on \"%s\"", focus().c_str());
 
             // a dialog with nothing to focus: the list under it has the keyboard again when it closes
             u.row(list, 1, true);

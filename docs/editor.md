@@ -197,12 +197,14 @@ The unit has no keyboard for this either, so it is ours too (issue #32): a contr
 | Delete, Backspace | Its default | Its default | |
 | Enter | Opens it for typing a value | Opens its menu | |
 | A digit, Minus, Period | Starts typing a value, replacing the old one | | |
+| Shift+F10, Menu key | Its box's right-click menu | the same | The selected row's right-click menu |
 | Tab, Shift+Tab | The next control, the one before | the same | the same |
 | Alt+Period, Alt+Comma | The first control of the next group, of the one before | the same | the same |
 | F6, Shift+F6 | The first control of the next pane, of the one before | the same | the same |
 | Escape | Lets go of the keyboard | the same | the same |
 
 - **A knob or a fader and the number under it are one control.** A press on either puts the ring on the number, where the value reads and where Enter types one, so Tab stops once for each parameter.
+- **Shift+F10 and the menu key open the right-click menu from the keyboard**, as they do in Windows and browsers. A control has the menu of the box it sits in: on the Operator page the operator's Copy and Paste (the envelope's in the envelope box), in a Parts column the part's, on Ops and KeySc each row's operator, on Env each envelope's. A right-click on a box's empty area opens the same menu. In the browser it is the selected row's menu. The menus take the arrows and Enter.
 - **A list's keys do what a click on the row does**, so Up and Down in the browser load one preset after another, and the row stays in sight as the list scrolls a row at a time.
 - **A button, the piano and the plots leave the focus where it is.** So a value can be nudged while notes are played on the on-screen keyboard, and Alt+1 to Alt+8 keep the ring on the same control of the next operator: Fine on operator 1, Up, Alt+2, Up. Another page drops it, as a control does that goes out of sight (Form, when Alt+N shows the unvoiced operators), and a press on empty space lets go as Escape does.
 - **The focused control takes those keys and no others.** Space, the letters and any chord with Ctrl or Alt still reach the shortcuts and the host. With nothing focused the arrows, Tab and the rest are the host's as before.
@@ -222,9 +224,11 @@ The unit copies nothing between operators, envelopes or parts; FSVR does it from
 | Every amplitude EG plot (the operator panel's, the Operator page's, the Envelopes page's eight) | `op.N.{layer}.eg_*`: L1 to L4, T1 to T4, Hold and the time scale. A voiced and an unvoiced operator's EG params share their names, so one pastes onto the other |
 | The Pitch page's plot, the Filter page's plot | The voice's `voice.peg.*`, its `voice.filter.eg_*` |
 | The top bar's Part 1 to 4, the Parts page's lamps | The part's 52 performance bytes and its voice |
+| The boxes around what they edit: the Operator page's (the envelope box has the envelope's), each row of Ops and KeySc, each box of Env, each Parts column | The same as the menu of the operator, envelope or part it is |
 
 - **Params by name.** The menu sends `clip.request`, "copy" or "paste", the clip's name and an id prefix and suffix with the widget's vars filled in (Hollow fills them in a `data` action's texts as in its keys). A copy keeps every param whose id is that prefix, a name and that suffix, by the name; a paste sets the params those names make with its own prefix and suffix as edits the engine hears, one parameter change each, as if each were moved by hand.
 - **A part goes in as a load.** Its bytes go to the engine as parameter changes, its voice as one bulk, and the processor reads back what the engine took, so the part shows the copied voice by its name. It keeps its own Rcv Ch and Rcv Max, so it still answers on the channels it did.
+- **Shift+F10 or the menu key opens these menus from the keyboard**: a focused control has the menu of the box it sits in (The focus, above).
 - **Each instance has its own clipboard**, kept until the instance closes and not saved with the session. A Paste before any Copy does nothing.
 
 ### Modals

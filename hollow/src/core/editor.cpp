@@ -1951,36 +1951,44 @@ void Gui::rightUp(int x, int y, bool shift) {
     if (!h) return;
     const Widget& w = wid(h);
     if (w.kind == Kind::Custom && w.ops && w.ops->right) w.ops->right(*this, h, rectOf(*h.node, h.i), x, y, shift, true);
-    else if (w.kind == Kind::List && w.json.has("contextRow")) {   // the row it is for, as text data, then its menu
-        int row = listRowAt(h, y);   // its number before any filter hid rows, which is how the processor counts them
-        // The model is built again here, and the processor may have shortened the list since the rows were counted.
-        const auto model = listModel(*h.node, h.i);
-        const int at = placeOf(model, row);
-        if (row < 0 || at < 0) return;
-        const std::vector<std::string> cells = model[(size_t)at].cells;
-        std::string v = std::to_string(row);
-        for (auto& c : cells) v += "\t" + c;
-        state_.setData(subst(*h.node, w.json["contextRow"].str()), v);
-        unlight(root_);
-        inst(h).context = row;   // lit until its menu, and the modal that may follow, close
-        contextLit_ = true;
-        invalidate(rectOf(*h.node, h.i));
-        // "{cell:n}" in an item's label is the row's n-th cell, so the menu names what it is for.
-        std::function<void(std::vector<Item>&)> fill = [&](std::vector<Item>& items) {
-            for (auto& it : items) {
-                for (size_t at; (at = it.label.find("{cell:")) != std::string::npos;) {
-                    size_t e = it.label.find('}', at);
-                    if (e == std::string::npos) break;
-                    size_t n = (size_t)std::atoi(it.label.c_str() + at + 6);
-                    it.label.replace(at, e - at + 1, n >= 1 && n <= cells.size() ? cells[n - 1] : std::string());
-                }
-                fill(it.items);
-            }
-        };
-        std::vector<Item> items = w.context;
-        fill(items);
+    else if (w.kind == Kind::List && w.json.has("contextRow")) {
+        // the row's number before any filter hid rows, which is how the processor counts them
+        const std::vector<Item> items = listRowItems(h, listRowAt(h, y));
         if (!items.empty()) contextMenu(h, x, y, items);
     } else if (!w.context.empty()) contextMenu(h, x, y);
+}
+
+// A list's menu for one of its rows: the row, as "contextRow" text data, for whatever the menu runs, the row lit
+// until the menu and the modal that may follow close, and the items, "{cell:n}" in a label the row's n-th cell so
+// the menu names what it is for. None when the row is not there.
+std::vector<Item> Gui::listRowItems(const Hit& h, int row) {
+    const Widget& w = wid(h);
+    // The model is built again here, and the processor may have shortened the list since the rows were counted.
+    const auto model = listModel(*h.node, h.i);
+    const int at = placeOf(model, row);
+    if (row < 0 || at < 0) return {};
+    const std::vector<std::string> cells = model[(size_t)at].cells;
+    std::string v = std::to_string(row);
+    for (auto& c : cells) v += "\t" + c;
+    state_.setData(subst(*h.node, w.json["contextRow"].str()), v);
+    unlight(root_);
+    inst(h).context = row;
+    contextLit_ = true;
+    invalidate(rectOf(*h.node, h.i));
+    std::function<void(std::vector<Item>&)> fill = [&](std::vector<Item>& items) {
+        for (auto& it : items) {
+            for (size_t p; (p = it.label.find("{cell:")) != std::string::npos;) {
+                size_t e = it.label.find('}', p);
+                if (e == std::string::npos) break;
+                size_t n = (size_t)std::atoi(it.label.c_str() + p + 6);
+                it.label.replace(p, e - p + 1, n >= 1 && n <= cells.size() ? cells[n - 1] : std::string());
+            }
+            fill(it.items);
+        }
+    };
+    std::vector<Item> items = w.context;
+    fill(items);
+    return items;
 }
 
 void Gui::unlight(Node& n) {
@@ -2178,6 +2186,33 @@ void Gui::focusStep(const std::string& where) {
     setFocus(order[firsts[(size_t)to]]);
 }
 
+// Shift+F10 or the menu key on the focused control: its right-click menu, under it, or a list's for its selected
+// row, under that row. A control with no menu of its own has the menu of the group box it sits in. Whether there
+// is one; open: and opens it.
+bool Gui::focusMenu(const Hit& h, bool open) {
+    const Widget& w = wid(h);
+    const Rect r = rectOf(*h.node, h.i);
+    if (w.kind == Kind::List && w.json.has("contextRow")) {
+        int total = 0;
+        const auto model = listModel(*h.node, h.i, &total);
+        const int row = listSelected(*h.node, h.i, total), at = placeOf(model, row);
+        if (at < 0 || w.context.empty()) return false;
+        if (!open) return true;
+        const int y = r.y + at * std::max(1, w.rowHeight + w.rowGap) - inst(h).scroll + w.rowHeight;
+        const std::vector<Item> items = listRowItems(h, row);
+        if (!items.empty()) contextMenu(h, r.x, std::clamp(y, r.y, r.y + r.h), items);
+        return true;
+    }
+    Hit owner = h;
+    if (w.context.empty()) {
+        const int box = groupBox(h);
+        if (box < 0 || h.node->view->widgets[(size_t)box].context.empty()) return false;
+        owner = {h.node, box, gen_};
+    }
+    if (open) contextMenu(owner, r.x, r.y + r.h);
+    return true;
+}
+
 // A named key for the focused control, true when the control has a use for it. Tab moves on and Escape lets go.
 // The arrows step a number or a dial by one of its steps, ten with Shift or by Page Up and Page Down, and a
 // dropdown to the choice above or below. Home and End go to the ends: of the range, of a dropdown's choices.
@@ -2188,6 +2223,11 @@ void Gui::focusStep(const std::string& where) {
 bool Gui::focusKey(Key k, bool shift, bool fromHost) {
     const Hit h = focus_;
     const Widget& w = wid(h);
+    if (k == KeyMenu || (k == KeyF10 && shift)) {   // its right-click menu
+        if (!focusMenu(h, false)) return false;
+        if (!secondCopy(k, 0, 1, fromHost)) focusMenu(h, true);
+        return true;
+    }
     const bool upDown = k == KeyUp || k == KeyDown, side = k == KeyLeft || k == KeyRight, page = k == KeyPageUp || k == KeyPageDown;
     const bool ends = k == KeyHome || k == KeyEnd, reset = k == KeyDelete || k == KeyBackspace;
     bool uses = k == KeyTab || k == KeyEscape;

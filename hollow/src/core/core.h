@@ -672,6 +672,8 @@ private:
     std::vector<Hit> focusOrder();               // what Tab visits: the skin's order, a modal's own controls while it is up
     void tabFocus(int dir, const Hit& from);
     int groupBox(const Hit& h) const;            // the innermost group box around the control, -1 for none
+    bool focusMenu(const Hit& h, bool open);     // Shift+F10: the control's menu, or its box's
+    std::vector<Item> listRowItems(const Hit& h, int row);   // a list's menu for a row, the row given to it as text data
     void focusStep(const std::string& where);    // the Focus action: to the next or previous group or pane
     bool focusKey(Key k, bool shift, bool fromHost);
     bool secondCopy(Key k, unsigned ch, int mods, bool fromHost);
