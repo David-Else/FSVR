@@ -731,6 +731,35 @@ int main() {
             // Alt+N cycles the var, so both buttons that set one of its values own the chord.
             tipEnds("pages/voiced", "Alt+N");
             tipEnds("pages/unvoiced", "Alt+N");
+
+            // F1 to F4 pick the part, Shift+F1 opens About (whose Enter closes it), Ctrl+S Save Current Preset,
+            // Ctrl+Comma the Options page and Ctrl+O Import; the menus and tooltips name them
+            auto fkey = [&](Key k, bool shift = false) {
+                const bool used = u.gui.keyDown(k, shift, false);
+                u.run(2);
+                return used;
+            };
+            const Key parts[4] = {KeyF1, KeyF2, KeyF3, KeyF4};
+            for (int n = 3; n >= 0; --n)
+                CHECK(fkey(parts[n]) && u.ui().find("\"part\":\"p" + std::to_string(n + 1) + "\"") != std::string::npos, "F%d did not select part %d", n + 1, n + 1);
+            CHECK(fkey(KeyF1, true) && u.gui.modal() == "dialog_about", "Shift+F1 opened \"%s\", not About", u.gui.modal().c_str());
+            CHECK(fkey(KeyEnter) && u.gui.modal().empty(), "Enter left About open");
+            CHECK(u.gui.keyDown(KeyNone, false, true, false, 'S') && u.until([&] { return u.gui.modal() == "dialog_save"; }), "Ctrl+S opened \"%s\"", u.gui.modal().c_str());
+            fkey(KeyEscape);
+            CHECK(u.gui.modal().empty() && u.chord(',', false, false) == false, "Escape left the Save dialog open, or a bare comma was taken");
+            CHECK(u.gui.keyDown(KeyNone, false, true, false, ',') && (u.run(2), opened("page_options")), "Ctrl+Comma did not open the Options page");
+            CHECK(u.gui.keyDown(KeyNone, false, true, false, 'O'), "Ctrl+O was left to the host");   // a file dialog, which a test has no window for
+            tipEnds("topbar/logo", "Shift+F1");
+            tipEnds("tab_options", "Ctrl+,");
+            if (u.click("topbar/save_menu")) {
+                CHECK(u.gui.menuShortcuts() == std::vector<std::string>({"Ctrl+S", "", "", ""}), "the Save menu names no Ctrl+S");
+                fkey(KeyEscape);
+            }
+            if (u.click("topbar/import_menu")) {
+                CHECK(u.gui.menuShortcuts() == std::vector<std::string>({"Ctrl+O"}), "the Import menu names no Ctrl+O");
+                fkey(KeyEscape);
+            }
+            u.shiftKey('1');
         }
 
         // ---- the focus: a press gives a control the keyboard, Tab moves it on, and the control takes the keys
@@ -1866,7 +1895,7 @@ int main() {
                   "Ctrl+C on the row said \"%s\"", u.data("live.message").c_str());
             CHECK(u.gui.keyDown(KeyNone, false, true, false, 'V') && u.data("item.request") == "paste", "Ctrl+V on the row asked \"%s\"", u.data("item.request").c_str());
             u.settle();
-            CHECK(!u.chord('X', false, false) && !u.gui.keyDown(KeyF3, false, false), "a focused row took X or F3, keys none of its items has");
+            CHECK(!u.chord('X', false, false) && !u.gui.keyDown(KeyF7, false, false), "a focused row took X or F7, keys nothing binds");
             CHECK(focus() == list && reaches(KeyHome, 0), "the row's keys left the focus on \"%s\"", focus().c_str());
 
             // a dialog with nothing to focus: the list under it has the keyboard again when it closes
